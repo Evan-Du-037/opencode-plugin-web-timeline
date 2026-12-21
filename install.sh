@@ -112,7 +112,7 @@ install_plugin() {
     echo "Done. Next steps:"
     echo "  1. Reload the OpenCode web UI in your browser."
     echo "  2. Confirm the 'Enable plugin \"Web Timeline\"?' dialog once."
-    echo "  3. Open the timeline panel with /timeline or the sidebar '+' launcher."
+    echo "  3. Hover the right edge of the chat to open the timeline; /timeline hides or shows it."
   else
     echo
     echo "Nothing changed; no reload or re-enable needed."

@@ -1,8 +1,8 @@
 #:schema plugin.schema.json
 id = "web-timeline"
 name = "Web Timeline"
-version = "0.1.0"
+version = "0.2.0"
 contract = "1.22"
 entry = "init.ts"
-description = "Session timeline for the web UI: a side panel of every turn; click a turn to jump to it."
+description = "Timeline rail for the web UI: hover the right edge of the chat to list every question; click one to jump to it."
 authors = ["evan"]
