@@ -2,13 +2,16 @@
 # One-click installer for the "web-timeline" OpenCode GUI plugin.
 #
 # Usage:
-#   ./install.sh              copy the plugin into ~/.config/opencode/plugins/
+#   ./install.sh              install (or update) into ~/.config/opencode/plugins/
+#                             — a no-op when the latest version is already installed
 #   ./install.sh --link       symlink instead of copy (development: edits apply
 #                             after reloading the web page)
-#   ./install.sh --uninstall  remove the plugin
+#   ./install.sh --uninstall  remove the plugin (or just run ./uninstall.sh)
 #
-# After installing, reload the OpenCode web UI in the browser. The first run
-# (and every run after the plugin files change) asks once to enable the plugin.
+# After a fresh install or update, reload the OpenCode web UI in the browser.
+# The first run (and every run after the plugin files change) asks once to
+# enable the plugin. A no-op run touches nothing, so the hash (and the
+# approval) stays valid.
 
 set -euo pipefail
 
@@ -31,7 +34,7 @@ for arg in "$@"; do
     --link) LINK=1 ;;
     --uninstall) ACTION="uninstall" ;;
     -h|--help)
-      sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
@@ -40,6 +43,17 @@ for arg in "$@"; do
       ;;
   esac
 done
+
+# Content digest of a plugin folder, ignoring .DS_Store, so a re-run is a
+# true no-op when the installed copy already matches the source exactly.
+folder_digest() {
+  (
+    cd "$1"
+    find . -type f ! -name '.DS_Store' | LC_ALL=C sort | while IFS= read -r f; do
+      printf '%s %s\n' "$(shasum -a 256 "$f" | cut -d' ' -f1)" "$f"
+    done | shasum -a 256 | cut -d' ' -f1
+  )
+}
 
 # Remove the throwaway probe plugin from the earlier investigation, if present.
 # Only deleted when it really is our probe (checked by its manifest id).
@@ -51,7 +65,7 @@ remove_probe() {
   fi
 }
 
-uninstall() {
+uninstall_plugin() {
   if [ -L "$DEST" ] || [ -d "$DEST" ]; then
     rm -rf "$DEST"
     echo "Uninstalled: $DEST"
@@ -65,29 +79,47 @@ install_plugin() {
     echo "Plugin source incomplete in: $PLUGIN_SRC" >&2
     exit 1
   fi
-
   mkdir -p "$PLUGINS_DIR"
 
+  local changed=0
   if [ "$LINK" -eq 1 ]; then
-    rm -rf "$DEST"
-    ln -s "$PLUGIN_SRC" "$DEST"
-    echo "Linked (dev mode): $DEST -> $PLUGIN_SRC"
+    if [ -L "$DEST" ] && [ "$(readlink "$DEST")" = "$PLUGIN_SRC" ]; then
+      echo "Already linked (dev mode), nothing to do: $DEST"
+    else
+      rm -rf "$DEST"
+      ln -s "$PLUGIN_SRC" "$DEST"
+      echo "Linked (dev mode): $DEST -> $PLUGIN_SRC"
+      changed=1
+    fi
   else
-    rm -rf "$DEST"
-    cp -R "$PLUGIN_SRC" "$DEST"
-    echo "Installed (copy): $DEST"
+    # Note: -d follows a symlink, so a --link installation is never "up to
+    # date" in copy mode; plain install.sh switches back to a real copy.
+    if [ ! -L "$DEST" ] && [ -d "$DEST" ] && [ "$(folder_digest "$PLUGIN_SRC")" = "$(folder_digest "$DEST")" ]; then
+      echo "Already installed and up to date, nothing to do: $DEST"
+    else
+      rm -rf "$DEST"
+      cp -R "$PLUGIN_SRC" "$DEST"
+      find "$DEST" -name '.DS_Store' -type f -delete
+      echo "Installed (copy): $DEST"
+      changed=1
+    fi
   fi
 
   remove_probe
 
-  echo
-  echo "Done. Next steps:"
-  echo "  1. Reload the OpenCode web UI in your browser."
-  echo "  2. Confirm the 'Enable plugin \"Web Timeline\"?' dialog once."
-  echo "  3. Open the timeline panel with /timeline or the sidebar '+' launcher."
+  if [ "$changed" -eq 1 ]; then
+    echo
+    echo "Done. Next steps:"
+    echo "  1. Reload the OpenCode web UI in your browser."
+    echo "  2. Confirm the 'Enable plugin \"Web Timeline\"?' dialog once."
+    echo "  3. Open the timeline panel with /timeline or the sidebar '+' launcher."
+  else
+    echo
+    echo "Nothing changed; no reload or re-enable needed."
+  fi
 }
 
 case "$ACTION" in
   install) install_plugin ;;
-  uninstall) remove_probe; uninstall ;;
+  uninstall) remove_probe; uninstall_plugin ;;
 esac

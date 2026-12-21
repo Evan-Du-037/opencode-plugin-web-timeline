@@ -20,16 +20,19 @@
 
 然后刷新浏览器里的 OpenCode 页面，确认一次"启用插件"弹窗即可。
 
+重复运行 `install.sh` 是安全的：如果已安装的正是当前源码版本，脚本什么都不做
+（不触碰文件，因此不会触发重新启用弹窗）；源码有变化时才更新安装。
+
 开发模式（改源码后只需刷新页面重新启用，无需重装）：
 
 ```sh
 ./install.sh --link
 ```
 
-卸载：
+卸载（一键）：
 
 ```sh
-./install.sh --uninstall
+./uninstall.sh
 ```
 
 ## 已知边界
@@ -42,8 +45,9 @@
 ## 文件结构
 
 ```
-install.sh          一键安装 / 卸载 / 开发链接
+install.sh          一键安装（幂等）/ 更新 / 开发链接
+uninstall.sh        一键卸载
 web-timeline/       插件本体（GUI 插件目录）
   plugin.toml       清单
-  init.ts           窗口半体：面板 + 命令
+  init.ts           窗口半体：面板 + 打开命令
 ```
