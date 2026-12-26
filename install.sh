@@ -66,11 +66,30 @@ remove_probe() {
 }
 
 uninstall_plugin() {
-  if [ -L "$DEST" ] || [ -d "$DEST" ]; then
+  if is_link "$DEST" || [ -d "$DEST" ]; then
     rm -rf "$DEST"
     echo "Uninstalled: $DEST"
   else
     echo "Not installed: $DEST"
+  fi
+}
+
+is_link() {
+  if [ -L "$1" ]; then
+    return 0
+  fi
+  if command -v fsutil.exe >/dev/null 2>&1 && command -v cygpath >/dev/null 2>&1; then
+    fsutil.exe reparsepoint query "$(cygpath -w "$1")" >/dev/null 2>&1
+    return $?
+  fi
+  return 1
+}
+
+create_link() {
+  if command -v cmd.exe >/dev/null 2>&1 && command -v cygpath >/dev/null 2>&1; then
+    cmd.exe //c mklink //J "$(cygpath -w "$DEST")" "$(cygpath -w "$PLUGIN_SRC")" >/dev/null
+  else
+    ln -s "$PLUGIN_SRC" "$DEST"
   fi
 }
 
@@ -83,18 +102,18 @@ install_plugin() {
 
   local changed=0
   if [ "$LINK" -eq 1 ]; then
-    if [ -L "$DEST" ] && [ "$(readlink "$DEST")" = "$PLUGIN_SRC" ]; then
+    if is_link "$DEST" && [ "$(readlink -f "$DEST")" = "$(readlink -f "$PLUGIN_SRC")" ]; then
       echo "Already linked (dev mode), nothing to do: $DEST"
     else
       rm -rf "$DEST"
-      ln -s "$PLUGIN_SRC" "$DEST"
+      create_link
       echo "Linked (dev mode): $DEST -> $PLUGIN_SRC"
       changed=1
     fi
   else
     # Note: -d follows a symlink, so a --link installation is never "up to
     # date" in copy mode; plain install.sh switches back to a real copy.
-    if [ ! -L "$DEST" ] && [ -d "$DEST" ] && [ "$(folder_digest "$PLUGIN_SRC")" = "$(folder_digest "$DEST")" ]; then
+    if ! is_link "$DEST" && [ -d "$DEST" ] && [ "$(folder_digest "$PLUGIN_SRC")" = "$(folder_digest "$DEST")" ]; then
       echo "Already installed and up to date, nothing to do: $DEST"
     else
       rm -rf "$DEST"
