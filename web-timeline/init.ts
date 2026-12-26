@@ -23,9 +23,9 @@ import ui from "@opencode/ui"
 declare const task: any
 
 const MIN_TURNS = 2 // a single question needs no rail
-const NAV_SIDEBAR_WIDTH = 240 // OpenCode's default Side-Tabs navigation width
+const DEFAULT_NAV_SIDEBAR_WIDTH = 240 // OpenCode's default Side-Tabs navigation width
 const RAIL_OFFSET = 20 // from the chat area's left edge
-const RAIL_LEFT = NAV_SIDEBAR_WIDTH + RAIL_OFFSET
+const MAX_NAV_SIDEBAR_WIDTH = 640
 const RAIL_MAX_H = 440
 const PANEL_W = 264
 const PANEL_MAX_H = 560
@@ -107,6 +107,48 @@ export default plugin.defineWindow((ctx: any) => {
 
   const changed = ctx.CreateSignal()
   const hidden = Store.Memory("rail-hidden", false)
+  const navSidebarWidth = Store.Value("navigation-sidebar-width", DEFAULT_NAV_SIDEBAR_WIDTH)
+  const navSidebarWidthEditor = ctx.CreateEditor(String(DEFAULT_NAV_SIDEBAR_WIDTH))
+  navSidebarWidthEditor.SetText(String(navSidebarWidth.Get()))
+
+  function setNavSidebarWidth(text: string) {
+    const parsed = Number.parseInt(text.trim(), 10)
+    if (!Number.isFinite(parsed)) {
+      navSidebarWidthEditor.SetText(String(navSidebarWidth.Get()))
+      return
+    }
+    const width = Math.min(Math.max(parsed, 0), MAX_NAV_SIDEBAR_WIDTH)
+    navSidebarWidth.Set(width)
+    navSidebarWidthEditor.SetText(String(width))
+  }
+
+  navSidebarWidth.Changed.Connect((width: number) => {
+    navSidebarWidthEditor.SetText(String(width))
+    changed.Fire()
+  })
+
+  ctx.AddSetting({
+    id: "navigation-sidebar-width",
+    title: "Navigation sidebar width",
+    description: "Width in points reserved for the left navigation sidebar. Use 0 with Top-Tabs layout.",
+    keywords: "timeline sidebar navigation width side tabs layout",
+    render: (view: any) =>
+      ui.row({ gap: 8, align: "center" }, [
+        ui.field({
+          key: "navigation-sidebar-width-field",
+          editor: navSidebarWidthEditor,
+          placeholder: String(DEFAULT_NAV_SIDEBAR_WIDTH),
+          mono: true,
+          onSubmit: view.Handler((event: any) => setNavSidebarWidth(event.text ?? "")),
+        }),
+        ui.button({
+          key: "navigation-sidebar-width-reset",
+          text: "Reset",
+          size: "small",
+          onPress: view.Handler(() => setNavSidebarWidth(String(DEFAULT_NAV_SIDEBAR_WIDTH))),
+        }),
+      ]),
+  })
 
   let expanded = false
   let listOffset: number | null = null // first row of a paged list; null follows the reading position
@@ -412,6 +454,7 @@ export default plugin.defineWindow((ctx: any) => {
         users.length,
         users.length ? users[users.length - 1].id : "",
         activeId ?? "",
+        navSidebarWidth.Version(),
         expanded ? "x" : "c",
         listOffset ?? "f",
         full ? full.sessionId + ":" + full.version : "none",
@@ -423,11 +466,12 @@ export default plugin.defineWindow((ctx: any) => {
         const railMax = Math.min(RAIL_MAX_H, Math.round(height * 0.6))
         const panelMax = Math.max(railMax + 20, Math.min(PANEL_MAX_H, height - PANEL_FREE_H))
         const body = expanded ? panelNode(users, sessionId, active, panelMax) : railNode(users, active, railMax)
+        const railLeft = navSidebarWidth.Get() + RAIL_OFFSET
 
         return ui.col(
           {
             key: "root",
-            pin: { left: RAIL_LEFT, top: 0, bottom: 0 },
+            pin: { left: railLeft, top: 0, bottom: 0 },
             justify: "center",
             align: "start",
           },
