@@ -10,7 +10,9 @@ import ui from "@opencode/ui"
 // no keybind.
 //
 // The rail sits on the left because the chat's vertical scrollbar owns the
-// right edge: there the rail would cover it and take its drags.
+// right edge: there the rail would cover it and take its drags. In Side-Tabs
+// layout, window.overlay starts at the whole window, so the navigation sidebar
+// width must be included in the pin position below.
 //
 // The questions come from the server, not from the host's Timeline service:
 // the timeline loads a session's history a page at a time, so its turn list
@@ -21,7 +23,9 @@ import ui from "@opencode/ui"
 declare const task: any
 
 const MIN_TURNS = 2 // a single question needs no rail
+const NAV_SIDEBAR_WIDTH = 240 // OpenCode's default Side-Tabs navigation width
 const RAIL_OFFSET = 20 // from the chat area's left edge
+const RAIL_LEFT = NAV_SIDEBAR_WIDTH + RAIL_OFFSET
 const RAIL_MAX_H = 440
 const PANEL_W = 264
 const PANEL_MAX_H = 560
@@ -423,7 +427,7 @@ export default plugin.defineWindow((ctx: any) => {
         return ui.col(
           {
             key: "root",
-            pin: { left: RAIL_OFFSET, top: 0, bottom: 0 },
+            pin: { left: RAIL_LEFT, top: 0, bottom: 0 },
             justify: "center",
             align: "start",
           },
